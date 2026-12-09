@@ -16,7 +16,7 @@
   --sans:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:72px}
+html{scroll-behavior:smooth;scroll-padding-top:110px}
 body{margin:0;font-family:var(--sans);font-size:1.0625rem;line-height:1.6;color:var(--ink);background:var(--snow)}
 html[lang="fi"] .en{display:none}
 html[lang="en"] .fi{display:none}
@@ -37,6 +37,22 @@ nav a:hover{background:var(--frost)}
 .lang{display:flex;border:1px solid var(--frost);border-radius:8px;overflow:hidden;margin-left:6px}
 .lang button{font:inherit;font-weight:700;border:0;background:transparent;padding:7px 11px;cursor:pointer;color:var(--muted)}
 .lang button[aria-pressed="true"]{background:var(--night);color:#fff}
+
+
+/* weather strip */
+.wxbar{background:var(--night-deep);color:#e6f0f5;font-size:.875rem}
+.wxbar .wrap{display:flex;gap:4px 18px;align-items:center;justify-content:space-between;flex-wrap:wrap;min-height:36px;padding-top:4px;padding-bottom:4px}
+.wxnow{display:flex;gap:2px 16px;flex-wrap:wrap;align-items:center}
+.wxnow b{color:#fff}
+.wxtoggle{font:inherit;font-size:.8125rem;font-weight:600;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:3px 10px;cursor:pointer}
+.wxtoggle:hover{background:rgba(255,255,255,.12)}
+.wxpanel{background:var(--night);color:#fff;border-top:1px solid rgba(255,255,255,.12)}
+.wxdays{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;padding:12px 0 6px}
+.wxday{text-align:center;padding:8px 6px;border-radius:10px;background:rgba(255,255,255,.07);font-size:.875rem;line-height:1.35}
+.wxday .ic{font-size:1.5rem;line-height:1.2}
+.wxday .d{font-weight:700}
+.wxday .lo{opacity:.7}
+.wxnote{font-size:.75rem;opacity:.7;margin:0;padding:0 0 10px}
 
 /* hero */
 .hero{
@@ -175,6 +191,18 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
 <body>
 
 <header>
+  <div class="wxbar" id="wxbar" hidden>
+    <div class="wrap">
+      <div class="wxnow" id="wxnow" aria-live="polite"></div>
+      <button type="button" class="wxtoggle" id="wxtoggle" aria-expanded="false" aria-controls="wxpanel"><span class="fi">Ennuste ▾</span><span class="en">Forecast ▾</span></button>
+    </div>
+  </div>
+  <div class="wxpanel" id="wxpanel" hidden>
+    <div class="wrap">
+      <div class="wxdays" id="wxdays"></div>
+      <p class="wxnote"><span class="fi">Säätiedot: Open-Meteo.com. Lumensyvyys on mallinnettu arvio, ei mitattu lukema.</span><span class="en">Weather data: Open-Meteo.com. Snow depth is a modelled estimate, not a measured reading.</span></p>
+    </div>
+  </div>
   <div class="wrap bar">
     <a class="logo" href="#etusivu">Utsuntähti</a>
     <nav aria-label="Päävalikko / Main menu">
@@ -336,7 +364,9 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
         <label><span class="fi">Nimi</span><span class="en">Name</span><input type="text" name="name" autocomplete="name" required></label>
         <label><span class="fi">Sähköposti</span><span class="en">Email</span><input type="email" name="email" autocomplete="email" required></label>
         <label class="full"><span class="fi">Viesti (valinnainen)</span><span class="en">Message (optional)</span><textarea name="message"></textarea></label>
+        <input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" style="display:none">
         <div class="full"><button class="btn btn-main" type="submit"><span class="fi">Lähetä varauspyyntö</span><span class="en">Send booking request</span></button></div>
+        <p class="full" id="bookStatus" role="status" aria-live="polite" style="margin:0;font-weight:600"></p>
       </form>
       <div class="side">
         <div class="cal">
@@ -474,10 +504,21 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
   drawCal();
 
 
+  /* VARAUSLOMAKE
+     Lähetys hoituu Web3Forms-palvelun kautta (web3forms.com). Jokaiselle huoneistolle oma avain:
+     - A -> Jyrki, B -> Mika. Avain luodaan syöttämällä vastaanottajan sähköposti web3forms.com-sivulle.
+     Kunnes avaimet on lisätty (alla), lomake avaa vierailijan sähköpostiohjelman (mailto) varavaihtoehtona. */
+  var BOOKING={
+    A:{email:"jyrki.pohjankyla@luukku.com", key:"LISAA_JYRKIN_AVAIN"},
+    B:{email:"mika.eronen@pp1.inet.fi",     key:"LISAA_MIKAN_AVAIN"}
+  };
+  function hasKey(t){return t.key && t.key.indexOf("LISAA_")!==0}
+
   document.getElementById("bookForm").addEventListener("submit",function(e){
     e.preventDefault();
-    var f=e.target, fi=html.lang==="fi";
-    var subject=(fi?"Varauspyyntö: ":"Booking request: ")+f.arrival.value+" – "+f.departure.value;
+    var f=e.target, fi=html.lang==="fi", st=document.getElementById("bookStatus"), btn=f.querySelector("button[type=submit]");
+    if(f.botcheck && f.botcheck.checked) return;
+    var subject=(fi?"Varauspyyntö: ":"Booking request: ")+f.arrival.value+" – "+f.departure.value+" (A/B: "+f.apt.value+")";
     var body=[
       (fi?"Nimi: ":"Name: ")+f.name.value,
       (fi?"Sähköposti: ":"Email: ")+f.email.value,
@@ -487,8 +528,94 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
       (fi?"Huoneisto: ":"Apartment: ")+f.apt.value,
       "",f.message.value
     ].join("\n");
-    window.location.href="mailto:info@example.fi?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+
+    /* Kohteet: A -> Jyrki, B -> Mika, "–" -> molemmat */
+    var targets=f.apt.value==="A"?[BOOKING.A]:f.apt.value==="B"?[BOOKING.B]:[BOOKING.A,BOOKING.B];
+
+    /* Varavaihtoehto: jos avaimia ei vielä ole, käytetään mailto-linkkiä */
+    if(!targets.every(hasKey)){
+      window.location.href="mailto:"+targets.map(function(t){return t.email}).join(",")+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+      return;
+    }
+
+    btn.disabled=true; st.style.color=""; st.textContent=fi?"Lähetetään…":"Sending…";
+    Promise.all(targets.map(function(t){
+      return fetch("https://api.web3forms.com/submit",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({access_key:t.key,subject:subject,from_name:"Utsuntähti",name:f.name.value,email:f.email.value,message:body,botcheck:""})
+      }).then(function(r){return r.json()}).then(function(d){if(!d.success) throw new Error(d.message||"error")});
+    })).then(function(){
+      f.reset(); btn.disabled=false; st.style.color="#1d7a46";
+      st.textContent=fi?"Kiitos! Varauspyyntö on lähetetty. Vahvistamme ajan ja hinnan sähköpostitse.":"Thank you! Your booking request has been sent. We will confirm the dates and price by email.";
+    }).catch(function(){
+      btn.disabled=false; st.style.color="#b3261e";
+      st.textContent=fi?"Lähetys epäonnistui. Yritä uudelleen tai ota yhteyttä suoraan sähköpostitse.":"Sending failed. Please try again or contact us directly by email.";
+    });
   });
+})();
+</script>
+<script>
+/* SÄÄ JA LUMENSYVYYS (Open-Meteo, ei API-avainta) */
+(function(){
+  var bar=document.getElementById("wxbar"),now=document.getElementById("wxnow"),panel=document.getElementById("wxpanel"),
+      days=document.getElementById("wxdays"),tg=document.getElementById("wxtoggle");
+  if(!bar) return;
+  var URL="https://api.open-meteo.com/v1/forecast?latitude=67.805&longitude=24.808"
+    +"&current=temperature_2m,weather_code&hourly=temperature_2m,snow_depth"
+    +"&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum"
+    +"&timezone=Europe%2FHelsinki&past_days=1&forecast_days=6";
+  var KEY="wx_levi_v1",TTL=30*60*1000;
+
+  function W(c){ /* WMO-koodi -> [kuvake, fi, en] */
+    if(c===0) return ["☀️","Selkeää","Clear"];
+    if(c===1) return ["🌤️","Enimmäkseen selkeää","Mostly clear"];
+    if(c===2) return ["⛅","Puolipilvistä","Partly cloudy"];
+    if(c===3) return ["☁️","Pilvistä","Overcast"];
+    if(c===45||c===48) return ["🌫️","Sumua","Fog"];
+    if(c>=51&&c<=57) return ["🌦️","Tihkua","Drizzle"];
+    if(c>=61&&c<=67) return ["🌧️","Sadetta","Rain"];
+    if((c>=71&&c<=77)||c===85||c===86) return ["🌨️","Lumisadetta","Snow"];
+    if(c>=80&&c<=82) return ["🌦️","Sadekuuroja","Rain showers"];
+    if(c>=95) return ["⛈️","Ukkosta","Thunderstorm"];
+    return ["🌡️","–","–"];
+  }
+  function t(x){var r=Math.round(x);return (r<0?"−":"")+Math.abs(r)+"\u00a0°C"}
+  function dn(iso,loc){return new Date(iso+"T12:00:00").toLocaleDateString(loc,{weekday:"short"})}
+
+  function render(d){
+    var ct=d.current.time.slice(0,13)+":00", i=d.hourly.time.indexOf(ct);
+    if(i<0) i=d.hourly.time.length>24?24:0;
+    var from=Math.max(0,i-23), min=Infinity;
+    for(var k=from;k<=i;k++){var v=d.hourly.temperature_2m[k]; if(v!=null&&v<min) min=v}
+    var sd=d.hourly.snow_depth[i], snow=(sd==null)?"–":Math.round(sd*100)+"\u00a0cm";
+    var w=W(d.current.weather_code);
+    now.innerHTML='<span>'+w[0]+' <b>'+t(d.current.temperature_2m)+'</b></span>'
+      +'<span><span class="fi">Kylmin 24 h:</span><span class="en">Coldest 24 h:</span> <b>'+(min===Infinity?"–":t(min))+'</b></span>'
+      +'<span>❄️ <span class="fi">Lunta:</span><span class="en">Snow:</span> <b>'+snow+'</b></span>';
+    var out="";
+    for(var j=0;j<d.daily.time.length;j++){
+      var date=d.daily.time[j]; if(date<ct.slice(0,10)) continue;
+      var x=W(d.daily.weather_code[j]), sf=d.daily.snowfall_sum[j];
+      out+='<div class="wxday"><div class="d"><span class="fi">'+dn(date,"fi-FI")+'</span><span class="en">'+dn(date,"en-GB")+'</span></div>'
+        +'<div class="ic" title="'+x[1]+' / '+x[2]+'">'+x[0]+'</div>'
+        +'<div><b>'+t(d.daily.temperature_2m_max[j])+'</b> <span class="lo">/ '+t(d.daily.temperature_2m_min[j])+'</span></div>'
+        +(sf>0?'<div>❄️ '+(Math.round(sf*10)/10)+'\u00a0cm</div>':'<div>&nbsp;</div>')+'</div>';
+    }
+    days.innerHTML=out;
+    bar.hidden=false;
+  }
+
+  function load(){
+    try{var c=JSON.parse(localStorage.getItem(KEY)||"null"); if(c&&Date.now()-c.t<TTL){render(c.d);return}}catch(e){}
+    fetch(URL).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+      render(d); try{localStorage.setItem(KEY,JSON.stringify({t:Date.now(),d:d}))}catch(e){}
+    }).catch(function(){bar.hidden=true});
+  }
+  tg.addEventListener("click",function(){
+    var open=panel.hidden; panel.hidden=!open; tg.setAttribute("aria-expanded",open?"true":"false");
+  });
+  load();
 })();
 </script>
 </body>
