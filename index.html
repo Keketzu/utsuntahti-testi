@@ -61,15 +61,13 @@ nav a:hover{background:var(--tint-2)}
 .wxday .d{font-weight:700}
 .wxday .lo{opacity:.7}
 .wxnote{font-size:.75rem;opacity:.7;margin:0;padding:0 0 10px}
-@media(min-width:1640px){.hero{border-radius:0 0 28px 28px}}
 @media(max-width:820px){.bar{flex-wrap:wrap;gap:6px 12px;padding-top:8px;padding-bottom:8px}nav{width:100%;gap:2px;justify-content:flex-start}nav a{padding:6px 8px;font-size:.92rem}.lang{margin-left:auto}}
 
 /* hero */
 .hero{
   position:relative;isolation:isolate;overflow:hidden;
-  color:#fff;min-height:min(92vh,760px);max-width:1600px;margin:0 auto;display:flex;align-items:flex-end;padding:120px 0 64px;
-  background:radial-gradient(ellipse 70% 45% at 70% 20%,rgba(79,209,197,.45),transparent 70%),linear-gradient(180deg,#1b4468,#0b2033);
-  background-color:var(--night-deep);
+  color:#fff;min-height:min(92vh,760px);display:flex;align-items:flex-end;padding:120px 0 64px;
+  background:var(--night-deep);
 }
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;
   background:linear-gradient(90deg,rgba(var(--shade),.6) 0%,rgba(var(--shade),0) 58%),linear-gradient(180deg,rgba(var(--shade),0) 0%,rgba(var(--shade),.12) 40%,rgba(var(--shade),.8) 100%)}
@@ -156,9 +154,11 @@ footer{background:var(--night-deep);color:#b9c9bd;padding:28px 0 calc(28px + env
 .legend{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--muted);margin:10px 2px 0}
 .legend .dot{width:12px;height:12px;border-radius:4px;background:var(--day-bg);border:1px solid var(--frost);display:inline-block}
 .legend .dot.booked{background:var(--booked-bg);border-color:#a9c7e6}
+.calnote{font-size:.85rem;margin:8px 2px 0;color:var(--muted)}
 .legend .dot.past{background:var(--past-bg);border-color:#d3d9de}
 .legend .dot:not(:first-child){margin-left:10px}
-.hero-slides{position:absolute;inset:0;z-index:-2}
+.hero-slides{position:absolute;top:0;bottom:0;left:50%;width:100%;max-width:1600px;transform:translateX(-50%);z-index:-2}
+@media(min-width:1601px){.hero-slides{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}}
 .hero-slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.6s ease}
 .hero-slides img.on{opacity:1}
 .hero-slides>.slide{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
@@ -399,6 +399,7 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
         </div>
         <div class="cal-grid" id="calGrid"></div>
         <p class="legend"><span class="dot"></span><span class="fi">Vapaa</span><span class="en">Available</span><span class="dot booked"></span><span class="fi">Varattu</span><span class="en">Booked</span><span class="dot past"></span><span class="fi">Mennyt</span><span class="en">Past</span></p>
+        <p class="calnote" id="calNote" role="status" hidden></p>
     </div>
       <aside class="aside">
         <h3><span class="fi">Hyvä tietää</span><span class="en">Good to know</span></h3>
@@ -498,7 +499,6 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
   function isBooked(k){return BOOKED[apt].some(function(r){return k>=r[0]&&k<r[1]})}
   function drawCal(){
     var fi=html.lang==="fi", grid=document.getElementById("calGrid"), todayK=key(new Date());
-    (function(){var bf=document.getElementById("bookForm");if(!bf)return;bf.arrival.min=todayK;bf.departure.min=todayK;bf.arrival.addEventListener("change",function(){if(bf.arrival.value)bf.departure.min=bf.arrival.value})})();
     document.getElementById("calTitle").textContent=new Intl.DateTimeFormat(fi?"fi-FI":"en-GB",{month:"long",year:"numeric"}).format(view);
     grid.textContent="";
     (fi?["ma","ti","ke","to","pe","la","su"]:["Mo","Tu","We","Th","Fr","Sa","Su"]).forEach(function(w){
@@ -522,8 +522,36 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
   document.getElementById("calNext").addEventListener("click",function(){view=new Date(view.getFullYear(),view.getMonth()+1,1);drawCal()});
   drawCal();
 
+  // Varauslomakkeen päivämääräkentät: menneitä päiviä ei voi valita
+  (function(){var bf=document.getElementById("bookForm"),t=key(new Date());if(!bf)return;
+    bf.arrival.min=t;bf.departure.min=t;
+    bf.arrival.addEventListener("change",function(){if(bf.arrival.value)bf.departure.min=bf.arrival.value})})();
+
+  /* GOOGLE-KALENTERI
+     Kun osoite on annettu, varaukset haetaan Google Kalenterista (Apps Script, ks. kalenteri-skripti.gs)
+     ja yllä olevat esimerkkivaraukset ohitetaan. Jätä tyhjäksi, niin sivu käyttää BOOKED-listaa. */
+  var CALENDAR_API={A:"",B:""};
+  var note=document.getElementById("calNote");
+  function setNote(state){
+    var fi=html.lang==="fi";
+    note.hidden=!state;
+    if(state==="loading") note.textContent=fi?"Ladataan varaustilannetta…":"Loading availability…";
+    if(state==="error") note.textContent=fi?"Varaustilannetta ei saatu ladattua. Kysy vapaat ajat sähköpostitse.":"Could not load availability. Please ask about free dates by email.";
+  }
+  var loadState={};
+  function loadBooked(a){
+    var url=CALENDAR_API[a]; if(!url) return;
+    BOOKED[a]=[]; loadState[a]="loading"; if(a===apt) setNote("loading");
+    fetch(url+(url.indexOf("?")>-1?"&":"?")+"apt="+a).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+      if(!d||!Array.isArray(d.ranges)) throw 0;
+      BOOKED[a]=d.ranges; loadState[a]="ok"; if(a===apt) setNote(null); drawCal();
+    }).catch(function(){loadState[a]="error"; if(a===apt) setNote("error"); drawCal()});
+  }
+  ["A","B"].forEach(loadBooked);
+  tabBtns.forEach(function(b){b.addEventListener("click",function(){ if(CALENDAR_API[apt]) setNote(loadState[apt]==="ok"?null:loadState[apt]||null) })});
 
   /* VARAUSLOMAKE
+
      Lähetys hoituu Web3Forms-palvelun kautta (web3forms.com). Jokaiselle huoneistolle oma avain:
      - A -> Jyrki, B -> Mika. Avain luodaan syöttämällä vastaanottajan sähköposti web3forms.com-sivulle.
      Kunnes avaimet on lisätty (alla), lomake avaa vierailijan sähköpostiohjelman (mailto) varavaihtoehtona. */
