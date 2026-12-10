@@ -15,7 +15,7 @@
   --card:#f9fbfc; --field:#fbfdfe; --field-solid:#fbfdfe; --heading:#12304a;
   --header-bg:rgba(238,243,246,.88); --tint:rgba(18,48,74,.07); --tint-2:rgba(18,48,74,.12);
   --sel-bg:#12304a; --sel-fg:#fff; --btn-bg:#ffb020; --btn-fg:#12304a; --btn-hover:#ffc247;
-  --input-border:#b5c6d3; --placeholder:#8a9aa6; --day-bg:#e3ebf1; --booked-bg:#12304a; --booked-fg:#fff;
+  --input-border:#b5c6d3; --placeholder:#8a9aa6; --day-bg:#1f6fb2; --day-fg:#fff; --booked-bg:#c6ddf3; --booked-fg:#5a84b0; --past-bg:#e8ecef; --past-fg:#a9b3bc;
   --aside-grad:linear-gradient(160deg,#1b4468,#0f2b45); --shade:11,32,51;
   --serif:"Fraunces",Georgia,"Times New Roman",serif;
   --sans:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -61,12 +61,13 @@ nav a:hover{background:var(--tint-2)}
 .wxday .d{font-weight:700}
 .wxday .lo{opacity:.7}
 .wxnote{font-size:.75rem;opacity:.7;margin:0;padding:0 0 10px}
+@media(min-width:1640px){.hero{border-radius:0 0 28px 28px}}
 @media(max-width:820px){.bar{flex-wrap:wrap;gap:6px 12px;padding-top:8px;padding-bottom:8px}nav{width:100%;gap:2px;justify-content:flex-start}nav a{padding:6px 8px;font-size:.92rem}.lang{margin-left:auto}}
 
 /* hero */
 .hero{
   position:relative;isolation:isolate;overflow:hidden;
-  color:#fff;min-height:92vh;display:flex;align-items:flex-end;padding:120px 0 64px;
+  color:#fff;min-height:min(92vh,760px);max-width:1600px;margin:0 auto;display:flex;align-items:flex-end;padding:120px 0 64px;
   background:radial-gradient(ellipse 70% 45% at 70% 20%,rgba(79,209,197,.45),transparent 70%),linear-gradient(180deg,#1b4468,#0b2033);
   background-color:var(--night-deep);
 }
@@ -148,17 +149,26 @@ footer{background:var(--night-deep);color:#b9c9bd;padding:28px 0 calc(28px + env
 .cal-head button:hover{background:var(--frost)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
 .cal-grid .wd{font-size:.75rem;font-weight:700;color:var(--muted);padding:4px 0}
-.cal-grid .day{padding:7px 0;border-radius:8px;font-size:.92rem;background:var(--day-bg)}
-.cal-grid .day.booked{background:var(--booked-bg);color:var(--booked-fg)}
-.cal-grid .day.past{opacity:.4}
-.cal-grid .day.today{outline:2px solid var(--aurora);outline-offset:-2px}
+.cal-grid .day{padding:7px 0;border-radius:8px;font-size:.92rem;font-weight:600;background:var(--day-bg);color:var(--day-fg)}
+.cal-grid .day.booked{background:var(--booked-bg);color:var(--booked-fg);font-weight:400;text-decoration:line-through}
+.cal-grid .day.past{background:var(--past-bg);color:var(--past-fg);font-weight:400;text-decoration:none}
+.cal-grid .day.today{outline:2px solid var(--btn-bg);outline-offset:-3px}
 .legend{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--muted);margin:10px 2px 0}
 .legend .dot{width:12px;height:12px;border-radius:4px;background:var(--day-bg);border:1px solid var(--frost);display:inline-block}
-.legend .dot.booked{background:var(--booked-bg);border-color:var(--booked-bg)}
+.legend .dot.booked{background:var(--booked-bg);border-color:#a9c7e6}
+.legend .dot.past{background:var(--past-bg);border-color:#d3d9de}
 .legend .dot:not(:first-child){margin-left:10px}
 .hero-slides{position:absolute;inset:0;z-index:-2}
 .hero-slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.6s ease}
 .hero-slides img.on{opacity:1}
+.hero-slides>.slide{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
+.hero-slides>.slide.on{opacity:1}
+.hero-slides .slide img{position:absolute;inset:0;width:100%;height:100%;opacity:1;transition:none}
+.hero-slides .slide.fit .bg{object-fit:cover;filter:blur(26px) brightness(.75);transform:scale(1.15)}
+.hero-slides .slide.fit{container-type:size}
+.hero-slides .slide.fit .fg{object-fit:cover;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100cqw,94.3cqh);height:auto;aspect-ratio:480/509;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent),linear-gradient(180deg,transparent,#000 8%,#000 92%,transparent);
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent),linear-gradient(180deg,transparent,#000 8%,#000 92%,transparent);mask-composite:intersect}
 .hero-dots{position:absolute;right:20px;bottom:20px;display:flex;gap:10px}
 .hero-dots button{width:14px;height:14px;border-radius:50%;border:2px solid #fff;background:transparent;padding:0;cursor:pointer}
 .hero-dots button[aria-current="true"]{background:#fff}
@@ -233,7 +243,7 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
   <div class="hero-slides">
     <img class="on" src="Maisema%20yo.png" alt="Utsuntähti yöllä talvisessa Lapissa / Utsuntähti on a winter night" style="object-position:60% 78%" fetchpriority="high">
     <img src="Maisema.png" alt="Auringonlasku lumisten puiden lomassa / Sunset between snowy trees" style="object-position:50% 45%">
-    <img src="Revontulet.png" alt="Revontulet Utsuntähden yllä / Northern lights above Utsuntähti" style="object-position:50% 70%">
+    <div class="slide fit"><img class="bg" src="Revontulet.png" alt="" aria-hidden="true"><img class="fg" src="Revontulet.png" alt="Revontulet Utsuntähden yllä / Northern lights above Utsuntähti"></div>
     <img src="talvinen%20ulkokuva.png" alt="Utsuntähti päivällä / Utsuntähti by day" style="object-position:50% 55%">
   </div>
   <div class="hero-dots" role="group" aria-label="Kuvat / Pictures">
@@ -388,7 +398,7 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
           <button type="button" id="calNext" aria-label="Seuraava kuukausi / Next month">›</button>
         </div>
         <div class="cal-grid" id="calGrid"></div>
-        <p class="legend"><span class="dot booked"></span><span class="fi">Varattu</span><span class="en">Booked</span><span class="dot"></span><span class="fi">Vapaa</span><span class="en">Available</span></p>
+        <p class="legend"><span class="dot"></span><span class="fi">Vapaa</span><span class="en">Available</span><span class="dot booked"></span><span class="fi">Varattu</span><span class="en">Booked</span><span class="dot past"></span><span class="fi">Mennyt</span><span class="en">Past</span></p>
     </div>
       <aside class="aside">
         <h3><span class="fi">Hyvä tietää</span><span class="en">Good to know</span></h3>
@@ -456,7 +466,7 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
   });
 
   // Etusivun kuvakaruselli: vaihtuu 10 sekunnin välein
-  var slides=document.querySelectorAll(".hero-slides img"), dots=document.querySelectorAll(".hero-dots button"), cur=0, timer;
+  var slides=document.querySelectorAll(".hero-slides>*"), dots=document.querySelectorAll(".hero-dots button"), cur=0, timer;
   function show(i){
     slides[cur].classList.remove("on"); dots[cur].removeAttribute("aria-current");
     cur=(i+slides.length)%slides.length;
@@ -488,6 +498,7 @@ html[lang="fi"] .rev.open .more .alt.fi,html[lang="en"] .rev.open .more .alt.en{
   function isBooked(k){return BOOKED[apt].some(function(r){return k>=r[0]&&k<r[1]})}
   function drawCal(){
     var fi=html.lang==="fi", grid=document.getElementById("calGrid"), todayK=key(new Date());
+    (function(){var bf=document.getElementById("bookForm");if(!bf)return;bf.arrival.min=todayK;bf.departure.min=todayK;bf.arrival.addEventListener("change",function(){if(bf.arrival.value)bf.departure.min=bf.arrival.value})})();
     document.getElementById("calTitle").textContent=new Intl.DateTimeFormat(fi?"fi-FI":"en-GB",{month:"long",year:"numeric"}).format(view);
     grid.textContent="";
     (fi?["ma","ti","ke","to","pe","la","su"]:["Mo","Tu","We","Th","Fr","Sa","Su"]).forEach(function(w){
